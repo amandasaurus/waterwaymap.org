@@ -7,7 +7,7 @@ geojson_files: planet-waterway-boatable.geojsons planet-waterway-canoeable.geojs
   planet-waterway-nonartificial.geojsons planet-waterway-nonartificial-frames.geojsons \
   planet-waterway-rivers-etc.geojsons \
   planet-waterway-canals.geojsons \
-  planet-loops.geojsons planet-ends.geojsons planet-grouped-ends.geojsons planet-grouped-waterways.geojson planet-longest-source-mouth.geojsons \
+  planet-loops.geojson planet-ends.geojsons planet-grouped-ends.geojsons planet-grouped-waterways.geojson planet-longest-source-mouth.geojsons \
   planet-waterway-stream-ends.geojson.gz \
   planet-unnamed-big-ends.geojson.gz \
   planet-ditch-loops.geojson.gz \
@@ -153,11 +153,11 @@ planet-waterway-name-group-name.geojsons: planet-waterway.osm.pbf
 planet-waterway-rivers-etc.geojsons: planet-waterway.osm.pbf
 	osm-lump-ways -i $< -o $@ --overwrite --min-length 100m --save-as-linestrings -f waterway∈river,stream,rapids,tidal_channel
 
-planet-loops.geojsons planet-ends.geojsons planet-grouped-ends.geojsons planet-upstreams.csv planet-grouped-waterways.geojson waterwaymap.org_ends_stats.csv planet-longest-source-mouth.geojsons:  planet-waterway.osm.pbf
-	osm-lump-ways-down \
+planet-loops.geojson planet-ends.geojsons planet-grouped-ends.geojsons planet-upstreams.csv planet-grouped-waterways.geojson waterwaymap.org_ends_stats.csv planet-longest-source-mouth.geojsons:  planet-waterway.osm.pbf
+	./osm-lump-ways-down \
 		-i ./planet-waterway.osm.pbf -F @flowing_water.tagfilterfunc --min-upstream-m 100 \
 		--overwrite \
-		--loops planet-loops.geojsons  --loops-csv-stats-file ./upload_to_cloudflare/waterwaymap.org_loops_stats.csv \
+		--loops planet-loops.geojson  --loops-csv-stats-file ./upload_to_cloudflare/waterwaymap.org_loops_stats.csv \
 		--flow-follows-tag name \
 		--ends planet-ends.geojsons --ends-tag name --ends-tag wikidata --ends-tag wikipedia \
 		--grouped-ends planet-grouped-ends.geojsons --grouped-ends-max-distance-m 10e3 \
@@ -269,7 +269,7 @@ planet-ditch-loops.geojson ./upload_to_cloudflare/waterwaymap.org_ditch_loops_st
 	osm-lump-ways-down -i ./planet-waterway.osm.pbf -f waterway=ditch --loops-csv-stats-file ./upload_to_cloudflare/waterwaymap.org_ditch_loops_stats.csv --loops tmp.planet-ditch-loops.geojson
 	mv tmp.planet-ditch-loops.geojson planet-ditch-loops.geojson
 
-planet-loops-lines.pmtiles: planet-loops.geojsons
+planet-loops-lines.pmtiles: planet-loops.geojson
 	rm -fv tmp.$@
 	timeout 8h tippecanoe \
 		-n "WaterwayMap.org Loops" \
