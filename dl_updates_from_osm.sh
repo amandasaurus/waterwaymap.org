@@ -14,7 +14,7 @@ TAG_FILTER="waterway natural=coastline natural=water canoe portage"
 if [ ! -s planet-waterway.osm.pbf ] || [ planet-latest.osm.pbf -nt planet-waterway.osm.pbf ] ; then
 	if [ ! -e planet-latest.osm.pbf ] ; then
 		echo "No planet-waterway.osm.pbf, downloading.."
-		aria2c --seed-time=0 https://planet.openstreetmap.org/pbf/planet-latest.osm.pbf.torrent
+		aria2c --max-download-limit 5M --seed-time=0 https://planet.openstreetmap.org/pbf/planet-latest.osm.pbf.torrent
 		# TODO rename from planet-YYMMDD.osm.pbf to -latest
 	fi
   echo "planet-latest exists, but planet-waterway doesn't. Doing an osmium tags-filter"
