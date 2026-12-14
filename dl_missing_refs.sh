@@ -26,12 +26,106 @@
 # ¹ <https://wiki.openstreetmap.org/wiki/Overpass_API/Augmented_Diffs>
 # ² <https://media.jochentopf.com/media/2022-08-15-study-evolution-of-the-osm-data-model.pdf>
 #
+#set -x
 set -o errexit -o nounset
+shopt -s extglob
 FILENAME=$(realpath "${1:?Arg 1 must be filename}")
-cd "$(dirname "$0")"
+cd "$(dirname "$FILENAME")"
 
 echo "Starting $0, calculating the current state of referrential integrity..."
-osmium check-refs --check-relations "$FILENAME" || true
+rm -f missing_{nodes,ways,relations}.txt
+
+osmium check-refs --check-relations --show-ids "$FILENAME" --no-progress | perl -ne 'BEGIN { open FN,">>missing_nodes.txt" ; open FW,">>missing_ways.txt"; open FR,">>missing_relations.txt"; } print FN "$1\n" if /^n(\d+)/; print FW "$1\n" if /^w(\d+)/; print FR "$1\n" if /^r(\d+)/;'
+
+if [ "$(stat -c "%s" missing_nodes.txt)" -eq 0 ] && [ "$(stat -c "%s" missing_ways.txt)" -eq 0 ] && [ "$(stat -c "%s" missing_relations.txt)" -eq 0 ] ;  then
+  echo "File is referentially complete"
+  echo "Exiting without doing anything"
+  exit 0
+fi
+
+sort -u -n missing_nodes.txt -o missing_nodes.txt
+sort -u -n missing_ways.txt -o missing_ways.txt
+sort -u -n missing_relations.txt -o missing_relations.txt
+
+rm -f data_to_merge_in.osm.pbf
+
+rm -fv obj_[nwr]+([0-9]).txt
+
+
+if [ "$(stat -c "%s" missing_relations.txt)" -gt 0 ] ; then
+
+  while [ "$(stat -c "%s" missing_relations.txt)" -gt 0 ] ; do
+    ID=$(sed -i -e '1w /dev/stdout' -e '1d' missing_relations.txt)
+
+    curl --fail -A "waterwaymap.org / dl_missing_refs"  -s -o "obj_r${ID}.osm.xml" "https://api.openstreetmap.org/api/0.6/relation/${ID}/full"
+  done
+  osmium cat obj_r+([0-9]).osm.xml -o obj_r.osm.pbf
+  rm obj_r+([0-9]).osm.xml
+fi
+
+if [ "$(stat -c "%s" missing_ways.txt)" -gt 0 ] ; then
+  I=-1
+  while [ "$(stat -c "%s" missing_ways.txt)" -gt 0 ] ; do
+    _=$(( I++ ))
+
+    IDS=$(sed -i -e '1,500w /dev/stdout' -e '1,500d' missing_ways.txt | paste -sd, )
+
+    curl --fail -A "waterwaymap.org / dl_missing_refs"  -s -o "obj_w$(printf %04d $I).osm.xml" "https://api.openstreetmap.org/api/0.6/ways?ways=${IDS}"
+  done
+
+  ls -l obj_w+([0-9]).osm.xml
+  osmium cat --overwrite obj_w+([0-9]).osm.xml -o obj_w.osm.pbf
+  rm obj_w+([0-9]).osm.xml
+
+  osmium check-refs --check-relations --show-ids obj_w.osm.pbf --no-progress | perl -ne 'BEGIN { open FN,">>missing_nodes.txt" ; open FW,">>missing_ways.txt"; open FR,">>missing_relations.txt"; } print FN "$1\n" if /^n(\d+)/; print FW "$1\n" if /^w(\d+)/; print FR "$1\n" if /^r(\d+)/;'
+  sort -u -n missing_nodes.txt -o missing_nodes.txt
+  sort -u -n missing_ways.txt -o missing_ways.txt
+  sort -u -n missing_relations.txt -o missing_relations.txt
+fi
+
+wc -l missing_{nodes,ways,relations}.txt
+
+if [ "$(stat -c "%s" missing_nodes.txt)" -gt 0 ] ; then
+  rm -f obj_n.osm.pbf
+  I=-1
+  while [ "$(stat -c "%s" missing_nodes.txt)" -gt 0 ] ; do
+    _=$(( I++ ))
+
+    IDS=$(sed -i -e '1,500w /dev/stdout' -e '1,500d' missing_nodes.txt | paste -sd, )
+
+    curl --fail -A "waterwaymap.org / dl_missing_refs"  -s -o "obj_n$(printf %04d $I).osm.xml" "https://api.openstreetmap.org/api/0.6/nodes?nodes=${IDS}"
+  done
+
+  osmium cat --overwrite obj_n+([0-9]).osm.xml -o obj_n.osm.pbf
+  rm obj_n+([0-9]).osm.xml
+fi
+
+rm missing_{nodes,ways,relations}.txt
+
+# now join them all together
+osmium cat --no-progress --overwrite -o incomplete.osm.pbf obj_[nrw].osm.pbf
+rm obj_[nwr].osm.pbf
+
+rm -rf new.osm.pbf
+osmium sort --no-progress -o new.osm.pbf incomplete.osm.pbf
+mv new.osm.pbf incomplete.osm.pbf
+
+echo "Size of the objects to merge in: $(ls -lh incomplete.osm.pbf | cut -d" " -f5)"
+echo "" > empty.opl
+rm -rf add-incomplete-obj.osc
+osmium derive-changes --no-progress empty.opl incomplete.osm.pbf -o add-incomplete-obj.osc
+rm -f empty.opl incomplete.osm.pbf
+
+rm -rf new.osm.pbf
+osmium apply-changes -o new.osm.pbf "$FILENAME" add-incomplete-obj.osc
+mv -v new.osm.pbf "$FILENAME"
+rm -fv add-incomplete-obj.osc
+
+
+
+exit
+
+
 
 for OSM_TYPE in relation way ; do
   echo "Checking ${OSM_TYPE}s..."
