@@ -167,7 +167,7 @@ planet-loops.geojson planet-ends.geojsons planet-grouped-ends.geojsons planet-up
 		--grouped-waterways-extra-tag-values "*name*,*ref*,*wikipedia*,*wikidata*,boat,intermittent,seasonal,tidal,canoe,motorboat,CEMT,GNS:*,nhd:*,NHD:*,width" \
 		--incl-objids \
 		--relation-tags-overwrite --relation-tags-role main_stream \
-		--longest-source-mouth planet-longest-source-mouth.geojsons --longest-source-mouth-min-length-m 200e3 --longest-source-mouth-longest-n 1M --longest-source-mouth-only-named
+		--longest-source-mouth planet-longest-source-mouth.geojsons --longest-source-mouth-min-length 300km --longest-source-mouth-only-named
 	  
 waterwaymap.org_ends_stats.csv.zst: waterwaymap.org_ends_stats.csv
 	qsv sort --faster --unique --numeric -s timestamp,upstream_m_rank -o ./waterwaymap.org_ends_stats.csv ./waterwaymap.org_ends_stats.csv
